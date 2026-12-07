@@ -62,20 +62,16 @@ Start the production stack:
 docker compose -p table-stakes-prod --env-file .env.production -f docker-compose.prod.yml up -d --build
 ```
 
-Create a separate Nginx virtual host for `betgame.baroo.shop`, keeping the
-existing `baroo.shop` and `develop.baroo.shop` virtual hosts unchanged. After
-the DNS record resolves and public port 80 reaches the server, obtain a
-certificate for the subdomain using the server's Certbot Nginx workflow:
-
-```sh
-sudo certbot --nginx -d betgame.baroo.shop
-```
-
-Add the following `server_name` line and locations inside the resulting HTTPS
-`server` block. Forward the original HTTPS scheme so Django can enforce secure
-cookies and HTTPS correctly:
+Create and enable a separate HTTP Nginx virtual host for
+`betgame.baroo.shop`, keeping the existing `baroo.shop` and
+`develop.baroo.shop` virtual hosts unchanged. Certbot's Nginx installer needs
+an enabled server block whose `server_name` matches the domain before it can
+install a certificate. For example, create
+`/etc/nginx/sites-available/betgame.baroo.shop` with:
 
 ```nginx
+server {
+    listen 80;
     server_name betgame.baroo.shop;
 
     location /ws/ {
@@ -97,11 +93,37 @@ cookies and HTTPS correctly:
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
     }
+}
 ```
 
-Validate and reload the host Nginx configuration using your server's Nginx
-service workflow. Allow public inbound traffic only on ports 80 and 443; do not
-open 8000, 5432, or 6379. Useful Compose commands:
+Enable the site using your Nginx site layout (on Ubuntu/Debian, link it into
+`/etc/nginx/sites-enabled/`), then validate and reload Nginx:
+
+```sh
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+After the DNS record resolves and public port 80 reaches the server, request
+and install the certificate:
+
+```sh
+sudo certbot --nginx -d betgame.baroo.shop
+```
+
+If Certbot has already issued the certificate but reported that it could not
+find a matching server block, create and enable the HTTP host above, reload
+Nginx, then install the existing certificate with:
+
+```sh
+sudo certbot install --cert-name betgame.baroo.shop
+```
+
+Certbot will add TLS configuration to the matching host. Check that the HTTPS
+server block retains the `/ws/` and `/` proxy locations above and forwards
+`X-Forwarded-Proto $scheme` so Django can enforce secure cookies and HTTPS.
+Allow public inbound traffic only on ports 80 and 443; do not open 8000, 5432,
+or 6379. Useful Compose commands:
 
 ```sh
 docker compose -p table-stakes-prod --env-file .env.production -f docker-compose.prod.yml ps

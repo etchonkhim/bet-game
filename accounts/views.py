@@ -33,6 +33,21 @@ def login_view(request):
     return Response({"id": user.id, "username": user.username})
 
 
+@api_view(["GET"])
+@permission_classes([AllowAny])
+@ensure_csrf_cookie
+def session_view(request):
+    if not request.user.is_authenticated:
+        return Response({"authenticated": False})
+    return Response(
+        {
+            "authenticated": True,
+            "id": request.user.id,
+            "username": request.user.username,
+        }
+    )
+
+
 @api_view(["POST"])
 def logout_view(request):
     logout(request)

@@ -1,6 +1,6 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
-import { authenticate, getLobby, post, request } from "./api";
+import { authenticate, getLobby, getSession, post, request } from "./api";
 import { AuthScreen } from "./components/AuthScreen";
 import { Home, LobbyRoom } from "./components/Home";
 import { SeatEditor } from "./components/SeatEditor";
@@ -10,6 +10,7 @@ import type { Auth, CandidateType, LobbySnapshot } from "./types";
 
 export default function App() {
   const [auth, setAuth] = useState<Auth | null>(null);
+  const [checkingSession, setCheckingSession] = useState(true);
   const [lobby, setLobby] = useState<LobbySnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -22,9 +23,28 @@ export default function App() {
   }, []);
   const onSocketError = useCallback((message: string) => setError(message), []);
 
+  useEffect(() => {
+    let active = true;
+    void getSession()
+      .then((session) => {
+        if (active) setAuth(session);
+      })
+      .catch((reason: unknown) => {
+        if (active) {
+          setError(reason instanceof Error ? reason.message : "Could not restore your session.");
+        }
+      })
+      .finally(() => {
+        if (active) setCheckingSession(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   useLobbySocket({
     lobbyId: lobby?.id ?? -1,
-    auth: auth ?? { username: "", password: "", id: -1 },
+    userId: auth?.id ?? -1,
     onSnapshot,
     onError: onSocketError,
   });
@@ -49,14 +69,14 @@ export default function App() {
 
   async function createLobby(share: number) {
     const result = await perform(() =>
-      post<LobbySnapshot>("/lobbies", auth!, { share }),
+      post<LobbySnapshot>("/lobbies", { share }),
     );
     if (result) setLobby(result);
   }
 
   async function joinLobby(code: string) {
     const result = await perform(() =>
-      post<LobbySnapshot>(`/lobbies/${encodeURIComponent(code)}/join`, auth!),
+      post<LobbySnapshot>(`/lobbies/${encodeURIComponent(code)}/join`),
     );
     if (result) setLobby(result);
   }
@@ -65,11 +85,11 @@ export default function App() {
     if (!lobby) return;
     const result = await perform(() =>
       (async () => {
-        await request<LobbySnapshot>(`/lobbies/${lobby.id}/seats`, auth!, {
+        await request<LobbySnapshot>(`/lobbies/${lobby.id}/seats`, {
           method: "PATCH",
           body: JSON.stringify({ user_ids: userIds, dealer_id: dealerId }),
         });
-        return post<LobbySnapshot>(`/lobbies/${lobby.id}/start`, auth!, {
+        return post<LobbySnapshot>(`/lobbies/${lobby.id}/start`, {
           dealer_id: dealerId,
         });
       })(),
@@ -79,14 +99,14 @@ export default function App() {
 
   async function refreshLobby() {
     if (!lobby || !auth) return;
-    const result = await perform(() => getLobby(lobby.id, auth));
+    const result = await perform(() => getLobby(lobby.id));
     if (result) setLobby(result);
   }
 
   async function saveSettings(share: number, direction: "CCW" | "CW") {
     if (!lobby || !auth) return;
     const result = await perform(() =>
-      request<LobbySnapshot>(`/lobbies/${lobby.id}/settings`, auth, {
+      request<LobbySnapshot>(`/lobbies/${lobby.id}/settings`, {
         method: "PATCH",
         body: JSON.stringify({ share, direction }),
       }),
@@ -97,7 +117,7 @@ export default function App() {
   async function saveSeats(userIds: number[], dealerId: number | null) {
     if (!lobby || !auth) return;
     const result = await perform(() =>
-      request<LobbySnapshot>(`/lobbies/${lobby.id}/seats`, auth, {
+      request<LobbySnapshot>(`/lobbies/${lobby.id}/seats`, {
         method: "PATCH",
         body: JSON.stringify({ user_ids: userIds, dealer_id: dealerId }),
       }),
@@ -110,7 +130,6 @@ export default function App() {
     const result = await perform(() =>
       post<LobbySnapshot>(
         `/rounds/${lobby.round!.id}/${action}`,
-        auth,
         body,
       ),
     );
@@ -155,19 +174,19 @@ export default function App() {
   async function endGame() {
     if (!lobby || !auth) return;
     const result = await perform(() =>
-      post<LobbySnapshot>(`/lobbies/${lobby.id}/end`, auth),
+      post<LobbySnapshot>(`/lobbies/${lobby.id}/end`),
     );
     if (result) setLobby(result);
   }
 
   async function logout() {
-    if (auth) await perform(() => post("/auth/logout", auth));
+    if (auth) await perform(() => post("/auth/logout"));
     setAuth(null);
     setLobby(null);
   }
 
   if (!auth) {
-    return <AuthScreen busy={busy} error={error} onSubmit={signIn} />;
+    return <AuthScreen busy={busy || checkingSession} error={error} onSubmit={signIn} />;
   }
   if (!lobby) {
     return (

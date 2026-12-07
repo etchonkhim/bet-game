@@ -88,6 +88,39 @@ def test_session_auth_csrf_and_action_responses_are_lobby_snapshots():
     assert response.data["round_history"][0]["result"] == Vote.CandidateType.BANKER
 
 
+@pytest.mark.django_db
+def test_session_can_be_restored_and_login_with_existing_session_uses_csrf():
+    user = User.objects.create_user(username="session-user", password="test-password")
+    client = APIClient(enforce_csrf_checks=True)
+    client.force_login(user)
+
+    response = client.get("/api/auth/session")
+
+    assert response.status_code == 200
+    assert response.data == {
+        "authenticated": True,
+        "id": user.id,
+        "username": user.username,
+    }
+    csrf_token = client.cookies["csrftoken"].value
+
+    response = client.post(
+        "/api/auth/login",
+        {"username": "session-user", "password": "test-password"},
+        format="json",
+    )
+    assert response.status_code == 403
+
+    response = client.post(
+        "/api/auth/login",
+        {"username": "session-user", "password": "test-password"},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_token,
+    )
+    assert response.status_code == 200
+    assert response.data == {"id": user.id, "username": user.username}
+
+
 @pytest.mark.django_db(transaction=True)
 def test_websocket_requires_membership_and_closes_on_client_messages():
     with override_settings(

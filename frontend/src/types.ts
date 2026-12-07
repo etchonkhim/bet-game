@@ -2,7 +2,6 @@ export type CandidateType = "PLAYER" | "BANKER";
 
 export interface Auth {
   username: string;
-  password: string;
   id: number;
 }
 

@@ -1,29 +1,29 @@
 import { useEffect } from "react";
 
 import { getLobby } from "../api";
-import type { Auth, LobbySnapshot } from "../types";
+import type { LobbySnapshot } from "../types";
 
 interface UseLobbySocketProps {
   lobbyId: number;
-  auth: Auth;
+  userId: number;
   onSnapshot: (snapshot: LobbySnapshot) => void;
   onError: (message: string) => void;
 }
 
 export function useLobbySocket({
   lobbyId,
-  auth,
+  userId,
   onSnapshot,
   onError,
 }: UseLobbySocketProps) {
   useEffect(() => {
-    if (lobbyId < 1 || auth.id < 1) return;
+    if (lobbyId < 1 || userId < 1) return;
     let active = true;
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
     const socket = new WebSocket(`${protocol}//${window.location.host}/ws/lobby/${lobbyId}/`);
 
     socket.addEventListener("open", () => {
-      void getLobby(lobbyId, auth)
+      void getLobby(lobbyId)
         .then((snapshot) => {
           if (active) onSnapshot(snapshot);
         })
@@ -54,5 +54,5 @@ export function useLobbySocket({
       active = false;
       socket.close();
     };
-  }, [auth, lobbyId, onError, onSnapshot]);
+  }, [lobbyId, onError, onSnapshot, userId]);
 }

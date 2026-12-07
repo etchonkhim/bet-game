@@ -9,23 +9,12 @@ function csrfToken(): string | null {
   return cookie ? decodeURIComponent(cookie.slice("csrftoken=".length)) : null;
 }
 
-function basicHeader(auth: Auth): string {
-  const bytes = new TextEncoder().encode(`${auth.username}:${auth.password}`);
-  let encoded = "";
-  bytes.forEach((byte) => {
-    encoded += String.fromCharCode(byte);
-  });
-  return `Basic ${btoa(encoded)}`;
-}
-
 export async function request<T>(
   path: string,
-  auth?: Auth,
   options: RequestInit = {},
 ): Promise<T> {
   const headers = new Headers(options.headers);
-  if (auth) headers.set("Authorization", basicHeader(auth));
-  if (auth && options.method && options.method !== "GET") {
+  if (options.method && options.method !== "GET") {
     const token = csrfToken();
     if (token) headers.set("X-CSRFToken", token);
   }
@@ -56,25 +45,30 @@ export async function authenticate(
   username: string,
   password: string,
 ): Promise<Auth> {
+  await request<{ authenticated: boolean }>("/auth/session");
   const response = await request<{ id: number; username: string }>(
     `/auth/${mode}`,
-    undefined,
     {
       method: "POST",
       body: JSON.stringify({ username, password }),
     },
   );
-  return { ...response, password };
+  return response;
 }
 
-export function getLobby(id: number, auth: Auth): Promise<LobbySnapshot> {
-  return request<LobbySnapshot>(`/lobbies/${id}/state`, auth);
+export async function getSession(): Promise<Auth | null> {
+  const session = await request<
+    { authenticated: false } | { authenticated: true; id: number; username: string }
+  >("/auth/session");
+  return session.authenticated
+    ? { id: session.id, username: session.username }
+    : null;
 }
 
-export function post<T>(
-  path: string,
-  auth: Auth,
-  body: object = {},
-): Promise<T> {
-  return request<T>(path, auth, { method: "POST", body: JSON.stringify(body) });
+export function getLobby(id: number): Promise<LobbySnapshot> {
+  return request<LobbySnapshot>(`/lobbies/${id}/state`);
+}
+
+export function post<T>(path: string, body: object = {}): Promise<T> {
+  return request<T>(path, { method: "POST", body: JSON.stringify(body) });
 }
