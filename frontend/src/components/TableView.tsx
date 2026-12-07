@@ -29,11 +29,24 @@ export function TableView({ lobby, auth, onBet, onFold, onVote }: TableViewProps
   const canActForPlayer = myTurn && (targetId === auth.id || isHost);
   const firstBettorId = round?.turn_order[0];
   const waitingFor = lobby.seats.find((seat) => seat.id === firstBettorId)?.username;
+  const isBettingState =
+    round !== null && (round.state === "FIRST_BET" || round.state === "BETTING");
+  const currentBettorId = isBettingState
+    ? round.turn_order[round.current_turn_index]
+    : undefined;
+  const currentBettor = lobby.seats.find(
+    (seat) => seat.id === currentBettorId && seat.is_active,
+  );
 
   return (
     <main className="table-layout">
       <Scoreboard seats={lobby.seats} />
       <RoundResult round={lobby.round_history[0]} seats={lobby.seats} />
+      {currentBettor && (
+        <p className="turn-indicator" role="status">
+          It's {currentBettor.username}'s turn to bet
+        </p>
+      )}
       <section className="felt-table">
         <div className="table-heading">
           <span>ROUND {round?.number ?? "—"}</span>
@@ -42,13 +55,15 @@ export function TableView({ lobby, auth, onBet, onFold, onVote }: TableViewProps
         <div className="seats-around">
           {lobby.seats.map((seat) => {
             const bet = bets.find((item) => item.user_id === seat.id);
+            const isCurrentBettor = seat.id === currentBettorId;
             return (
               <article
-                className={`player-seat ${bet?.folded ? "seat-folded" : ""} ${round?.dealer_id === seat.id ? "seat-dealer" : ""}`}
+                className={`player-seat ${bet?.folded ? "seat-folded" : ""} ${round?.dealer_id === seat.id ? "seat-dealer" : ""} ${isCurrentBettor ? "seat-current-turn" : ""}`}
                 key={seat.id}
               >
                 <span>{seat.username}</span>
                 {round?.dealer_id === seat.id && <small>Dealer</small>}
+                {isCurrentBettor && <small className="turn-label">Up to bet</small>}
                 {bet?.folded ? <small>Folded</small> : bet && <ChipStack amount={bet.amount} compact />}
               </article>
             );

@@ -25,7 +25,7 @@ export function BettingControls({ pot, onBet, onFold }: BettingControlsProps) {
     <section className="bet-controls" aria-label="Betting controls">
       <p className="section-kicker">Your move</p>
       <div className="bet-buttons">
-        {[1, 5, 10, 15, 20].map((amount) => (
+        {[1, 5, 10, 20].map((amount) => (
           <button
             className="button button-chip"
             disabled={busy || amount > pot}
@@ -36,6 +36,14 @@ export function BettingControls({ pot, onBet, onFold }: BettingControlsProps) {
             {amount}
           </button>
         ))}
+        <button
+          className="button button-chip button-bet-all"
+          disabled={busy || pot < 1}
+          onClick={() => void submit(() => onBet(pot))}
+          type="button"
+        >
+          Bet all
+        </button>
       </div>
       <form
         className="custom-bet"

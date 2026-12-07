@@ -97,12 +97,15 @@ input:focus, select:focus { border-color: #f0bf62; box-shadow: 0 0 0 3px #f0bf62
 .round-result { display: grid; gap: .25rem; margin-bottom: .85rem; padding: .8rem 1rem; border: 1px solid #f0bf6255; border-radius: 12px; background: #153e32; }
 .round-result > strong { color: #f0bf62; font-family: Georgia, serif; font-size: 1.1rem; }
 .round-result .muted { margin: 0; font-size: .75rem; }
+.turn-indicator { margin: .5rem 0 .75rem; padding: .8rem 1rem; border: 1px solid #f0bf62a0; border-radius: 12px; color: #f0bf62; background: #153e32; font-weight: 850; text-align: center; }
 .felt-table { position: relative; min-height: 310px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; padding: 1rem; border: 7px solid #70462d; border-radius: 42% / 25%; background: radial-gradient(ellipse, #24634d 0%, #174a3b 60%, #10382e 100%); box-shadow: inset 0 0 0 2px #c28d50, 0 13px 36px #071d17; }
 .table-heading { display: flex; justify-content: space-between; color: #c4d2cc; font-size: .65rem; font-weight: 800; letter-spacing: .13em; }
 .seats-around { display: flex; justify-content: center; flex-wrap: wrap; gap: .6rem; padding: 1rem 0; }
 .player-seat { min-width: 82px; display: grid; justify-items: center; gap: .18rem; padding: .55rem .6rem; border: 1px solid #ffffff30; border-radius: 12px; background: #103c2fbb; text-align: center; font-size: .78rem; }
 .player-seat small { color: #f0bf62; font-size: .62rem; }
 .seat-dealer { border-color: #f0bf62; }
+.seat-current-turn { border-color: #8fe1a5; box-shadow: 0 0 0 2px #8fe1a566, 0 0 16px #8fe1a544; }
+.player-seat .turn-label { color: #8fe1a5; font-weight: 900; }
 .seat-folded { opacity: .48; filter: grayscale(.6); }
 .pot-display { display: grid; justify-items: center; gap: .25rem; }
 .pot-display > span { color: #f0d79f; font-size: .65rem; font-weight: 900; letter-spacing: .2em; }
@@ -122,6 +125,8 @@ input:focus, select:focus { border-color: #f0bf62; box-shadow: 0 0 0 3px #f0bf62
 .bet-controls .section-kicker { margin-bottom: .7rem; }
 .bet-buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
 .button-chip { flex: 1 0 48px; color: #f7f3e8; border-color: #ffffff25; background: #1d5542; }
+.button-bet-all { color: #19392f; border-color: #f0bf62; background: #f0bf62; }
+.button-bet-all:hover:not(:disabled) { background: #ffce75; }
 .custom-bet { display: flex; align-items: center; gap: .5rem; margin: .8rem 0 .5rem; }
 .custom-bet label { color: #c4d2cc; }
 .custom-bet input { width: 90px; margin-left: auto; }
