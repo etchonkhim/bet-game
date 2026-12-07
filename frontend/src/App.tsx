@@ -8,6 +8,10 @@ import { TableView } from "./components/TableView";
 import { useLobbySocket } from "./hooks/useLobbySocket";
 import type { Auth, CandidateType, LobbySnapshot } from "./types";
 
+function lobbyStorageKey(userId: number): string {
+  return `table-stakes:lobby:${userId}`;
+}
+
 export default function App() {
   const [auth, setAuth] = useState<Auth | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
@@ -25,22 +29,54 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    void getSession()
-      .then((session) => {
-        if (active) setAuth(session);
-      })
-      .catch((reason: unknown) => {
+    async function restoreApp() {
+      try {
+        const session = await getSession();
+        let savedLobby: LobbySnapshot | null = null;
+        if (session) {
+          const savedLobbyId = sessionStorage.getItem(lobbyStorageKey(session.id));
+          if (savedLobbyId) {
+            const lobbyId = Number(savedLobbyId);
+            if (Number.isSafeInteger(lobbyId) && lobbyId > 0) {
+              try {
+                savedLobby = await getLobby(lobbyId);
+              } catch (reason: unknown) {
+                if (active) {
+                  setError(
+                    reason instanceof Error
+                      ? `Could not restore the lobby: ${reason.message}`
+                      : "Could not restore the lobby.",
+                  );
+                }
+              }
+            } else {
+              sessionStorage.removeItem(lobbyStorageKey(session.id));
+            }
+          }
+        }
+        if (active) {
+          setAuth(session);
+          setLobby(savedLobby);
+        }
+      } catch (reason: unknown) {
         if (active) {
           setError(reason instanceof Error ? reason.message : "Could not restore your session.");
         }
-      })
-      .finally(() => {
+      } finally {
         if (active) setCheckingSession(false);
-      });
+      }
+    }
+    void restoreApp();
     return () => {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (auth && lobby) {
+      sessionStorage.setItem(lobbyStorageKey(auth.id), String(lobby.id));
+    }
+  }, [auth, lobby]);
 
   useLobbySocket({
     lobbyId: lobby?.id ?? -1,
@@ -181,7 +217,13 @@ export default function App() {
 
   async function logout() {
     if (auth) await perform(() => post("/auth/logout"));
+    if (auth) sessionStorage.removeItem(lobbyStorageKey(auth.id));
     setAuth(null);
+    setLobby(null);
+  }
+
+  function leaveLobby() {
+    if (auth) sessionStorage.removeItem(lobbyStorageKey(auth.id));
     setLobby(null);
   }
 
@@ -204,7 +246,7 @@ export default function App() {
     return (
       <>
         <header className="topbar table-topbar">
-          <button className="wordmark wordmark-button" onClick={() => setLobby(null)} type="button">Table Stakes</button>
+          <button className="wordmark wordmark-button" onClick={leaveLobby} type="button">Table Stakes</button>
           <div className="lobby-code"><span>TABLE CODE</span><strong>{lobby.code}</strong></div>
           <button className="text-button" onClick={() => void refreshLobby()} type="button">Refresh</button>
         </header>
@@ -282,7 +324,7 @@ export default function App() {
       lobby={lobby}
       onEnd={endGame}
       onForce={forceResult}
-      onLeave={() => setLobby(null)}
+      onLeave={leaveLobby}
       onRefresh={refreshLobby}
       onSeats={saveSeats}
       onSettings={saveSettings}
