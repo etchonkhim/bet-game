@@ -25,11 +25,89 @@ npm run dev
 
 Open `http://localhost:5173`. Vite proxies REST and WebSocket traffic to the
 Daphne ASGI server on port 8000. Compose uses development-only database
-credentials and a development secret key; replace them before any deployment.
+credentials and a development secret key; do not expose it to the internet.
 The Compose development configuration trusts localhost and the LAN origin
 `http://192.168.88.254:5173` for CSRF. If your computer's LAN IP changes, update
 `DJANGO_ALLOWED_HOSTS` and `DJANGO_CSRF_TRUSTED_ORIGINS` in `docker-compose.yml`
 to match the new address before recreating the web container.
+
+## Production on OCI with host Nginx
+
+The production Compose file builds both the Django/Channels backend and the
+frontend. It binds only the frontend to `127.0.0.1:8080`; PostgreSQL and Redis
+are not published on host ports. Keep TLS termination on the existing host
+Nginx and proxy `betgame.baroo.shop` to this local frontend port. This keeps
+the existing `baroo.shop` and `develop.baroo.shop` routes separate.
+
+From the repository directory on the server:
+
+```sh
+cp .env.production.example .env.production
+```
+
+The example sets `DOMAIN=betgame.baroo.shop`. Before starting the stack, create
+an A record for `betgame.baroo.shop` pointing to the OCI server's public IP.
+Edit `.env.production` and replace both placeholder secrets with unique random
+values. Generate a Django secret with:
+
+```sh
+python3 -c "import secrets; print(secrets.token_urlsafe(50))"
+```
+
+Generate a separate value the same way for `POSTGRES_PASSWORD`.
+
+Start the production stack:
+
+```sh
+docker compose -p table-stakes-prod --env-file .env.production -f docker-compose.prod.yml up -d --build
+```
+
+Create a separate Nginx virtual host for `betgame.baroo.shop`, keeping the
+existing `baroo.shop` and `develop.baroo.shop` virtual hosts unchanged. After
+the DNS record resolves and public port 80 reaches the server, obtain a
+certificate for the subdomain using the server's Certbot Nginx workflow:
+
+```sh
+sudo certbot --nginx -d betgame.baroo.shop
+```
+
+Add the following `server_name` line and locations inside the resulting HTTPS
+`server` block. Forward the original HTTPS scheme so Django can enforce secure
+cookies and HTTPS correctly:
+
+```nginx
+    server_name betgame.baroo.shop;
+
+    location /ws/ {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 3600s;
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+```
+
+Validate and reload the host Nginx configuration using your server's Nginx
+service workflow. Allow public inbound traffic only on ports 80 and 443; do not
+open 8000, 5432, or 6379. Useful Compose commands:
+
+```sh
+docker compose -p table-stakes-prod --env-file .env.production -f docker-compose.prod.yml ps
+docker compose -p table-stakes-prod --env-file .env.production -f docker-compose.prod.yml logs -f web
+docker compose -p table-stakes-prod --env-file .env.production -f docker-compose.prod.yml down
+```
 
 To run checks:
 
