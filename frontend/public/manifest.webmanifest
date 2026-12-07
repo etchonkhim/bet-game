@@ -1,0 +1,17 @@
+{
+  "name": "Table Stakes",
+  "short_name": "Table Stakes",
+  "description": "A shared, cash-free card game betting ledger.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#102f27",
+  "theme_color": "#153e32",
+  "icons": [
+    {
+      "src": "/chip.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
