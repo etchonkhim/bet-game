@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
 import type { Auth, LobbySnapshot } from "../types";
@@ -108,10 +108,22 @@ export function LobbyRoom({
   const currentRound = lobby.round;
   const [share, setShare] = useState(String(lobby.share));
   const [direction, setDirection] = useState<"CCW" | "CW">(lobby.direction);
-  const [seats, setSeats] = useState(lobby.seats);
+  const [seats, setSeats] = useState(lobby.seats.filter((seat) => seat.is_active));
   const [dealerId, setDealerId] = useState<number | null>(lobby.dealer_id);
   const [winner, setWinner] = useState("BANKER");
   const [candidate, setCandidate] = useState("");
+
+  useEffect(() => {
+    const activeSeats = lobby.seats.filter((seat) => seat.is_active);
+    const activeIds = new Set(activeSeats.map((seat) => seat.id));
+    setSeats((current) => {
+      const currentIds = new Set(current.map((seat) => seat.id));
+      const retained = current.filter((seat) => activeIds.has(seat.id));
+      const added = activeSeats.filter((seat) => !currentIds.has(seat.id));
+      if (retained.length === current.length && added.length === 0) return current;
+      return [...retained, ...added];
+    });
+  }, [lobby.seats]);
 
   function moveSeat(index: number, offset: number) {
     const reordered = [...seats];
@@ -136,7 +148,7 @@ export function LobbyRoom({
       {lobby.status === "WAITING" && (
         <section className="lobby-card">
           <div className="player-list">
-            {lobby.seats.map((seat, index) => (
+            {seats.map((seat, index) => (
               <div className="lobby-player" key={seat.id}>
                 <span className="seat-number">{String(index + 1).padStart(2, "0")}</span>
                 <strong>{seat.username}{seat.id === lobby.admin_id ? " · Host" : ""}</strong>
