@@ -15,7 +15,7 @@ Cards are dealt and compared in real life. The app never sees cards. Settling up
 
 ## 2. Tech stack
 
-- **Backend:** Python 3.12, Django 5, Django REST Framework, Django Channels (WebSockets), Postgres, Redis (channel layer).
+- **Backend:** Python 3.14, Django 5, Django REST Framework, Django Channels (WebSockets), Postgres, Redis (channel layer).
 - **Frontend:** React + TypeScript + Vite + Tailwind, as a PWA. Mobile viewport first (360 to 430 px wide).
 - **Tests:** pytest + pytest-django (backend), Vitest (frontend).
 - **Local dev:** Docker Compose with `web`, `db`, `redis`.
